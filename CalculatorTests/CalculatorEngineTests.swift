@@ -157,5 +157,7 @@ struct CalculatorEngineTests {
         #expect(engine.formatted(4) == "4")
         #expect(engine.formatted(3.5) == "3.5")
         #expect(engine.formatted(1.0 / 3.0) == "0.33333333")
+        #expect(engine.formatted(0.000000001) == "1E-9")
+        #expect(engine.formatted(1e20) == "1E20")
     }
 }

@@ -61,6 +61,24 @@ nonisolated enum CalculatorOperation: String, CaseIterable, Identifiable, Sendab
         }
     }
 
+    /// How the operation reads between two numbers. The key says xⁿ, the history says 2 ^ 3.
+    var infix: String {
+        self == .power ? "^" : symbol
+    }
+
+    /// How a calculation with one number reads in the history, such as "19%" or "sin(2)".
+    func expression(for number: String) -> String {
+        switch self {
+        case .percent: "\(number)%"
+        case .negate: "\u{2212}(\(number))"
+        case .square: "(\(number))\u{00B2}"
+        case .reciprocal: "1/(\(number))"
+        case .exp: "e^(\(number))"
+        case .tenPow: "10^(\(number))"
+        default: "\(symbol)(\(number))"
+        }
+    }
+
     /// Spoken name used as the button's accessibility label.
     var accessibilityName: String {
         switch self {

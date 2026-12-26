@@ -20,15 +20,14 @@ struct CalculatorView: View {
         NavigationStack {
             GeometryReader { geometry in
                 let landscape = geometry.size.width > geometry.size.height
-                let showsScientific = shouldShowScientific(landscape: landscape)
 
                 Group {
-                    if landscape && horizontalSizeClass == .regular {
-                        wideLayout(showsScientific: showsScientific)
-                    } else if landscape {
-                        landscapePhoneLayout(showsScientific: showsScientific)
+                    if verticalSizeClass == .compact {
+                        landscapePhoneLayout
+                    } else if landscape && horizontalSizeClass == .regular {
+                        wideLayout
                     } else {
-                        portraitLayout(showsScientific: showsScientific)
+                        portraitLayout(showsScientific: horizontalSizeClass == .regular)
                     }
                 }
                 .padding()
@@ -81,45 +80,42 @@ struct CalculatorView: View {
     private func portraitLayout(showsScientific: Bool) -> some View {
         VStack(spacing: 16) {
             display
-            KeypadView(
-                clearTitle: viewModel.clearKeyTitle,
-                showsScientific: showsScientific,
-                onKey: handle
-            )
+            keypad(showsScientific ? .above : .hidden)
         }
     }
 
-    private func landscapePhoneLayout(showsScientific: Bool) -> some View {
-        HStack(alignment: .top, spacing: 16) {
+    /// A phone on its side is wide but not tall, so the keys stand next to each other.
+    private var landscapePhoneLayout: some View {
+        VStack(spacing: 8) {
             display
-                .frame(maxWidth: .infinity)
-            KeypadView(
-                clearTitle: viewModel.clearKeyTitle,
-                showsScientific: showsScientific,
-                onKey: handle
-            )
-            .frame(maxWidth: .infinity)
+            keypad(.leading)
         }
     }
 
-    private func wideLayout(showsScientific: Bool) -> some View {
+    private var wideLayout: some View {
         HStack(alignment: .top, spacing: 24) {
             VStack(spacing: 16) {
                 display
+                    .frame(maxHeight: 160)
                 if !viewModel.history.isEmpty {
                     recentHistory
                 }
             }
             .frame(maxWidth: 420)
 
-            KeypadView(
-                clearTitle: viewModel.clearKeyTitle,
-                showsScientific: showsScientific,
-                onKey: handle
-            )
-            .frame(maxWidth: 560)
+            keypad(.above)
+                .frame(maxWidth: 640)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func keypad(_ scientific: KeypadView.Scientific) -> some View {
+        KeypadView(
+            clearTitle: viewModel.clearKeyTitle,
+            decimalSeparator: viewModel.decimalSeparator,
+            scientific: scientific,
+            onKey: handle
+        )
     }
 
     private var display: some View {
@@ -129,7 +125,7 @@ struct CalculatorView: View {
             errorMessage: viewModel.errorMessage,
             onCopy: copyResult
         )
-        .frame(minHeight: 120)
+        .frame(minHeight: verticalSizeClass == .compact ? 56 : 120)
     }
 
     private var recentHistory: some View {
@@ -158,10 +154,6 @@ struct CalculatorView: View {
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.background.secondary, in: .rect(cornerRadius: 16))
-    }
-
-    private func shouldShowScientific(landscape: Bool) -> Bool {
-        horizontalSizeClass == .regular || landscape || verticalSizeClass == .compact
     }
 
     private func handle(_ key: CalculatorKey) {

@@ -5,11 +5,18 @@
 
 import SwiftUI
 
-/// Standard and scientific calculator keypad layouts.
+/// Standard keypad, with the scientific keys next to it or above it.
 struct KeypadView: View {
+    enum Scientific {
+        case hidden, leading, above
+    }
+
     let clearTitle: String
-    let showsScientific: Bool
+    let decimalSeparator: String
+    let scientific: Scientific
     let onKey: (CalculatorKey) -> Void
+
+    private let spacing: CGFloat = 8
 
     private let basicRows: [[CalculatorKey]] = [
         [.allClear, .operation(.negate), .operation(.percent), .operation(.division)],
@@ -20,66 +27,69 @@ struct KeypadView: View {
     ]
 
     private let scientificRows: [[CalculatorKey]] = [
-        [.operation(.squareRoot), .operation(.square), .operation(.reciprocal), .operation(.power)],
-        [.operation(.sine), .operation(.cosine), .operation(.tangent), .constantPi],
-        [.operation(.naturalLog), .operation(.log10), .operation(.exp), .constantE],
-        [.operation(.tenPow)]
+        [.operation(.squareRoot), .operation(.square), .operation(.reciprocal)],
+        [.operation(.power), .operation(.exp), .operation(.tenPow)],
+        [.operation(.sine), .operation(.cosine), .operation(.tangent)],
+        [.operation(.naturalLog), .operation(.log10)],
+        [.constantPi, .constantE]
     ]
 
     var body: some View {
-        VStack(spacing: 10) {
-            if showsScientific {
-                ForEach(Array(scientificRows.enumerated()), id: \.offset) { _, row in
-                    keyRow(row)
+        switch scientific {
+        case .hidden:
+            basicKeys
+        case .leading:
+            HStack(spacing: spacing * 2) {
+                scientificKeys
+                basicKeys
+            }
+        case .above:
+            VStack(spacing: spacing * 2) {
+                scientificKeys
+                basicKeys
+            }
+        }
+    }
+
+    private var basicKeys: some View {
+        Grid(horizontalSpacing: spacing, verticalSpacing: spacing) {
+            ForEach(basicRows, id: \.self) { row in
+                GridRow {
+                    ForEach(row, id: \.self) { key in
+                        button(key)
+                            .gridCellColumns(key == .digit(0) ? 2 : 1)
+                    }
                 }
             }
+        }
+    }
 
-            ForEach(Array(basicRows.enumerated()), id: \.offset) { _, row in
-                keyRow(row)
+    private var scientificKeys: some View {
+        VStack(spacing: spacing) {
+            ForEach(scientificRows, id: \.self) { row in
+                HStack(spacing: spacing) {
+                    ForEach(row, id: \.self) { key in
+                        button(key)
+                    }
+                }
             }
         }
     }
 
     @ViewBuilder
-    private func keyRow(_ row: [CalculatorKey]) -> some View {
-        HStack(spacing: 10) {
-            ForEach(Array(row.enumerated()), id: \.offset) { _, key in
-                let resolved = resolved(key)
-                KeyButton(
-                    key: resolved,
-                    titleOverride: titleOverride(for: resolved)
-                ) {
-                    onKey(resolved)
-                }
-                .frame(minHeight: 56)
-                .layoutPriority(keyPriority(resolved))
-            }
-        }
-    }
-
-    private func resolved(_ key: CalculatorKey) -> CalculatorKey {
-        if case .allClear = key {
-            return clearTitle == "C" ? .clear : .allClear
-        }
-        return key
-    }
-
-    private func titleOverride(for key: CalculatorKey) -> String? {
+    private func button(_ key: CalculatorKey) -> some View {
         switch key {
-        case .clear, .allClear:
-            clearTitle
+        case .allClear where clearTitle == "C":
+            KeyButton(key: .clear) { onKey(.clear) }
+        case .decimal:
+            KeyButton(key: key, titleOverride: decimalSeparator) { onKey(key) }
         default:
-            nil
+            KeyButton(key: key) { onKey(key) }
         }
-    }
-
-    private func keyPriority(_ key: CalculatorKey) -> Double {
-        if case .digit(0) = key { return 2 }
-        return 1
     }
 }
 
 #Preview {
-    KeypadView(clearTitle: "AC", showsScientific: true, onKey: { _ in })
+    KeypadView(clearTitle: "AC", decimalSeparator: ".", scientific: .above, onKey: { _ in })
         .padding()
 }
