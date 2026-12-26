@@ -8,7 +8,9 @@
 
 A calculator for iPhone and iPad with scientific functions and a history, written in SwiftUI.
 
-<!-- shots -->
+| Portrait | History | Scientific keys in landscape |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/portrait.png" width="220" alt="Portrait"> | <img src="docs/screenshots/history.png" width="220" alt="History"> | <img src="docs/screenshots/landscape.png" width="220" alt="Scientific keys in landscape"> |
 
 ## Features
 
