@@ -82,7 +82,7 @@ final class CalculatorViewModel {
             lastOperation = operation
             errorMessage = nil
             appendHistory(
-                expression: "\(firstOperandText) \(operation.symbol) \(secondOperandText)",
+                expression: "\(firstOperandText) \(operation.infix) \(secondOperandText)",
                 value: value
             )
         } catch {
@@ -194,7 +194,7 @@ extension CalculatorViewModel {
         }
 
         pendingOperation = operation
-        expressionText = "\(engine.formatted(storedValue ?? 0)) \(operation.symbol)"
+        expressionText = "\(engine.formatted(storedValue ?? 0)) \(operation.infix)"
         isTyping = false
         hasNewOperand = false
     }
@@ -204,7 +204,7 @@ extension CalculatorViewModel {
             let current = try currentDisplayValue()
             let value = try engine.apply(operation, lhs: current)
             setOperand(value)
-            appendHistory(expression: "\(operation.symbol)(\(engine.formatted(current)))", value: value)
+            appendHistory(expression: operation.expression(for: engine.formatted(current)), value: value)
         } catch {
             present(error)
         }
@@ -227,7 +227,7 @@ extension CalculatorViewModel {
             lastOperation = operation
             resultText = displayText
             appendHistory(
-                expression: "\(engine.formatted(lhs)) \(operation.symbol) \(engine.formatted(rhs))",
+                expression: "\(engine.formatted(lhs)) \(operation.infix) \(engine.formatted(rhs))",
                 value: value
             )
         } catch {

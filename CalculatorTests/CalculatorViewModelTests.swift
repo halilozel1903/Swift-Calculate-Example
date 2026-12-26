@@ -71,6 +71,14 @@ struct CalculatorViewModelTests {
         #expect(viewModel.isEmpty)
     }
 
+    @Test("The history shows calculations the way they are written", arguments: [
+        (CalculatorOperation.percent, "19%"), (.squareRoot, "\u{221A}(19)"), (.square, "(19)\u{00B2}"),
+        (.reciprocal, "1/(19)"), (.tenPow, "10^(19)"), (.sine, "sin(19)")
+    ])
+    func historyExpressions(operation: CalculatorOperation, text: String) {
+        #expect(operation.expression(for: "19") == text)
+    }
+
     @Test("Keypad evaluates a basic expression")
     func keypadAddition() throws {
         let viewModel = try makeViewModel()
