@@ -174,8 +174,19 @@ nonisolated struct CalculatorEngine: Sendable {
     }
 
     /// Formats a result for display, dropping a trailing `.0`.
+    ///
+    /// Numbers that are too small or too large for the display use powers of ten, so `1 / 1000000000` isn't shown as 0.
     func formatted(_ value: Double) -> String {
-        value.formatted(
+        let magnitude = abs(value)
+        if magnitude != 0, magnitude < 0.000001 || magnitude >= 1e15 {
+            return value.formatted(
+                .number
+                    .notation(.scientific)
+                    .precision(.significantDigits(1...9))
+                    .locale(locale)
+            )
+        }
+        return value.formatted(
             .number
                 .precision(.fractionLength(0...maximumFractionLength))
                 .locale(locale)

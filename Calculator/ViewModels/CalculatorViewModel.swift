@@ -22,9 +22,16 @@ final class CalculatorViewModel {
     /// Completed calculations, newest first.
     private(set) var history: [CalculationHistoryEntry] = []
 
-    /// True when the next digit should replace the display instead of appending.
+    /// True while digits are added to the display. Otherwise the next digit replaces it.
     private var isTyping = false
 
+    /// The exact number behind the display. The text is rounded, so it isn't read back while nothing is typed.
+    private var displayValue = 0.0
+
+    /// True when the display holds a number that no operation has used yet: typed, computed by √, or a constant.
+    private var hasNewOperand = false
+
+    /// The left side of the pending operation, or the last result.
     private var storedValue: Double?
     private var pendingOperation: CalculatorOperation?
     private let engine: CalculatorEngine
@@ -57,6 +64,8 @@ final class CalculatorViewModel {
             && resultText == nil
     }
 
+    var decimalSeparator: String { engine.decimalSeparator }
+
     var clearKeyTitle: String {
         isTyping || displayText != "0" ? "C" : "AC"
     }
@@ -74,7 +83,7 @@ final class CalculatorViewModel {
             errorMessage = nil
             appendHistory(
                 expression: "\(firstOperandText) \(operation.symbol) \(secondOperandText)",
-                result: resultText ?? ""
+                value: value
             )
         } catch {
             resultText = nil
@@ -109,9 +118,9 @@ final class CalculatorViewModel {
         case .allClear:
             resetKeypad(allClear: true)
         case .constantPi:
-            setDisplay(value: .pi)
+            setOperand(.pi)
         case .constantE:
-            setDisplay(value: exp(1))
+            setOperand(exp(1))
         }
     }
 
@@ -122,12 +131,15 @@ final class CalculatorViewModel {
 
     /// Loads a history result back onto the display.
     func restore(_ entry: CalculationHistoryEntry) {
-        displayText = entry.result
+        resetKeypad(allClear: true)
+        if let value = entry.value {
+            setOperand(value)
+        } else {
+            displayText = entry.result
+            hasNewOperand = true
+            displayValue = (try? engine.operand(from: entry.result, at: .current)) ?? 0
+        }
         expressionText = entry.expression
-        storedValue = nil
-        pendingOperation = nil
-        isTyping = false
-        errorMessage = nil
         resultText = entry.result
     }
 
@@ -149,7 +161,7 @@ extension CalculatorViewModel {
             }
         } else {
             displayText = next
-            isTyping = true
+            startTyping()
         }
     }
 
@@ -157,7 +169,7 @@ extension CalculatorViewModel {
         let separator = engine.decimalSeparator
         if !isTyping {
             displayText = "0\(separator)"
-            isTyping = true
+            startTyping()
             return
         }
         guard !displayText.contains("."), !displayText.contains(",") else { return }
@@ -170,85 +182,88 @@ extension CalculatorViewModel {
             return
         }
 
-        if pendingOperation != nil, storedValue != nil, isTyping {
-            evaluatePending(keepTyping: false)
-        } else if isTyping || storedValue == nil {
-            commitDisplayIntoStoredValue()
+        if pendingOperation != nil, hasNewOperand {
+            evaluatePending()
+            guard errorMessage == nil else { return }
+        } else if hasNewOperand || storedValue == nil {
+            do {
+                storedValue = try currentDisplayValue()
+            } catch {
+                return present(error)
+            }
         }
 
         pendingOperation = operation
         expressionText = "\(engine.formatted(storedValue ?? 0)) \(operation.symbol)"
         isTyping = false
+        hasNewOperand = false
     }
 
     private func applyUnary(_ operation: CalculatorOperation) {
         do {
             let current = try currentDisplayValue()
             let value = try engine.apply(operation, lhs: current)
-            let formatted = engine.formatted(value)
-            displayText = formatted
-            isTyping = false
-            errorMessage = nil
-            expressionText = "\(operation.symbol)(\(engine.formatted(current)))"
-            appendHistory(expression: expressionText, result: formatted)
-            expressionText = ""
+            setOperand(value)
+            appendHistory(expression: "\(operation.symbol)(\(engine.formatted(current)))", value: value)
         } catch {
             present(error)
         }
     }
 
-    private func evaluatePending(keepTyping: Bool = false) {
+    private func evaluatePending() {
         guard let operation = pendingOperation, let lhs = storedValue else {
-            isTyping = keepTyping
+            isTyping = false
             return
         }
 
         do {
             let rhs = try currentDisplayValue()
             let value = try engine.apply(operation, lhs: lhs, rhs: rhs)
-            let formatted = engine.formatted(value)
-            let expression = "\(engine.formatted(lhs)) \(operation.symbol) \(engine.formatted(rhs))"
-            displayText = formatted
+            setOperand(value)
+            hasNewOperand = false
             storedValue = value
             pendingOperation = nil
             expressionText = ""
-            isTyping = false
-            errorMessage = nil
             lastOperation = operation
-            resultText = formatted
-            appendHistory(expression: expression, result: formatted)
-        } catch {
-            present(error)
-        }
-    }
-
-    private func commitDisplayIntoStoredValue() {
-        do {
-            storedValue = try currentDisplayValue()
-            errorMessage = nil
+            resultText = displayText
+            appendHistory(
+                expression: "\(engine.formatted(lhs)) \(operation.symbol) \(engine.formatted(rhs))",
+                value: value
+            )
         } catch {
             present(error)
         }
     }
 
     private func currentDisplayValue() throws(CalculatorError) -> Double {
-        try engine.operand(from: displayText, at: .current)
+        isTyping ? try engine.operand(from: displayText, at: .current) : displayValue
     }
 
-    private func setDisplay(value: Double) {
+    private func startTyping() {
+        isTyping = true
+        hasNewOperand = true
+    }
+
+    /// Shows a number that wasn't typed.
+    private func setOperand(_ value: Double) {
+        displayValue = value
         displayText = engine.formatted(value)
         isTyping = false
+        hasNewOperand = true
         errorMessage = nil
     }
 
     private func resetKeypad(allClear: Bool) {
-        if allClear || (!isTyping && pendingOperation == nil && storedValue == nil) {
+        // Without a pending operation, C has nothing to go back to.
+        if allClear || pendingOperation == nil {
             storedValue = nil
             pendingOperation = nil
             expressionText = ""
         }
         displayText = "0"
+        displayValue = 0
         isTyping = false
+        hasNewOperand = false
         errorMessage = nil
     }
 
@@ -257,13 +272,16 @@ extension CalculatorViewModel {
         storedValue = nil
         pendingOperation = nil
         expressionText = ""
+        displayText = "0"
+        displayValue = 0
         isTyping = false
+        hasNewOperand = false
         resultText = nil
         lastOperation = nil
     }
 
-    private func appendHistory(expression: String, result: String) {
-        let entry = CalculationHistoryEntry(expression: expression, result: result)
+    private func appendHistory(expression: String, value: Double) {
+        let entry = CalculationHistoryEntry(expression: expression, result: engine.formatted(value), value: value)
         history.insert(entry, at: 0)
         historyStore.save(history)
     }

@@ -38,3 +38,6 @@ playground.xcworkspace
 # Misc
 *.moved-aside
 *.log
+/screenshots/
+/build/
+/.github/ui-tests/UITests.xcodeproj/
